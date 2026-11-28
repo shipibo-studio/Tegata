@@ -19,6 +19,8 @@ None of these changes anything on the Mac.
 
 With `--json`, stdout holds the JSON document and nothing else; notes (such as "Saved …" with `--export`) go to stderr.
 
+`tegata scan` asks a person at a terminal whether to open a readable report in the browser. It never asks without a terminal, nor with `--json`, `--fail-on` or `--export`, so an agent is not stopped by it; `TEGATA_NO_OPEN=1` turns it off everywhere. `--open` writes a file to `~/Documents/Tegata/` and opens the person's browser: leave it to the person.
+
 ## What needs the person
 
 These change the person's files or Tegata's record. Show the person the exact command and let them run it.

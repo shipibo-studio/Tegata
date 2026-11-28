@@ -4,7 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-11-28
+
+### Added
+- `tegata scan` offers to open a readable report in your browser: the same report as a page, with each level (critical, high, medium, low) tagged in colour. The answer defaults to no. It is saved to `~/Documents/Tegata/` (folder and file readable only by you; the current folder if that cannot be used), never overwrites a file and never follows a link at its name, and the path is printed. The page holds no scripts, loads nothing from the network (a Content-Security-Policy says so) and embeds its fonts. Only a person at a terminal is asked: never with `--json`, `--fail-on` or `--export`. `--open` skips the question; `--no-open` or `TEGATA_NO_OPEN=1` turns it off.
+- `tegata scan --export file.html` (or `.htm`) saves that page instead of Markdown or JSON.
 
 ## [0.2.2] - 2026-11-15
 

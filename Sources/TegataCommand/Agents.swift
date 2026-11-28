@@ -140,6 +140,8 @@ extension TegataCommand {
             cmd("tegata inventory --json", "every extension and its findings"),
             cmd("tegata clean --dry-run", "how many copies of secrets would be removed"),
             cmd("tegata scan --fail-on high", "exit status 2 when something is rated high or above"),
+            "  " + st.dim("scan asks a person at a terminal whether to open a readable report; never without one, nor with --json."),
+            "  " + st.dim("--open writes a file and opens the person's browser: leave it to them. TEGATA_NO_OPEN=1 turns the question off."),
             "",
             "  " + st.dim("These change the person's files or Tegata's record. Show the person the command and let them run it:"),
             cmd("tegata fix remove|quarantine …", "Touch ID, even with --yes"),

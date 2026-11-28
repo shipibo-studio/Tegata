@@ -14,6 +14,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - macOS 15 or later, Swift 6 (Xcode 16 or later).
 - `swift build` and `swift test` from the repository root.
+- The HTML scan report's styles and fonts are generated: edit `Scripts/report-style/report.css`, then run `Scripts/make-report-style.sh` to rewrite `Sources/TegataCommand/ReportStyle.swift`. Never edit that file by hand; see `Scripts/report-style/fonts/README.md`.
 - The signed bundle is built with `Packaging/macos/build.sh dev` (needs xcodegen and a development certificate); maintainers run `build.sh release`.
 
 ## Pull requests

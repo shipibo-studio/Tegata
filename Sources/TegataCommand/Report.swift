@@ -243,31 +243,271 @@ public struct ScanReport: Codable, Sendable {
         return try enc.encode(self)
     }
 
+    // MARK: HTML
+
+    /// The same report as `markdown()`, as one self-contained page: styles and fonts inline, no script, no request to
+    /// anywhere (the Content-Security-Policy forbids both), every value from the scan escaped. The only links are to
+    /// tegata.cc and to a provider's key page the scan itself chose; both open without a referrer.
+    public func html() -> String {
+        let e = Self.esc
+        let mark: [String: String] = ["critical": "●", "high": "▲", "medium": "◆", "low": "·", "info": "", "ok": "✓"]
+        func tag(_ level: String, _ word: String? = nil) -> String {
+            let cls = mark[level] == nil ? "info" : level
+            let text = [mark[level] ?? "", word ?? level].filter { !$0.isEmpty }.joined(separator: " ")
+            return "<span class=\"lv \(cls)\">\(e(text))</span>"
+        }
+        func section(_ id: String, _ kanji: String, _ title: String, _ body: [String]) -> [String] {
+            ["<section aria-labelledby=\"s-\(id)\">", "<div class=\"kanji\" aria-hidden=\"true\">\(kanji)</div>", "<div>",
+             "<h2 id=\"s-\(id)\">\(e(title))</h2>"] + body + ["</div>", "</section>"]
+        }
+        /// Escapes a step and marks up the commands in it; the commands are fixed text, never from the scan.
+        func step(_ s: String) -> String {
+            var out = e(s)
+            for c in ["tegata clean", "tegata inventory --why", "tegata scan --details"] {
+                out = out.replacingOccurrences(of: c, with: "<code>\(c)</code>")
+            }
+            return out
+        }
+        func link(_ url: String) -> String? {
+            // Only https, and only as an escaped attribute: anything else is left out rather than linked.
+            guard url.hasPrefix("https://"), url.unicodeScalars.allSatisfy({ $0.value > 0x20 && $0.value < 0x7f }) else { return nil }
+            let shown = url.dropFirst("https://".count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            return "<a href=\"\(e(url))\" rel=\"noreferrer noopener\">\(e(String(shown)))</a>"
+        }
+        let day: String = {
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+            return f.string(from: generatedAt)
+        }()
+
+        var h: [String] = []
+        h.append("<!doctype html>")
+        h.append("<html lang=\"en\">")
+        h.append("<head>")
+        h.append("<meta charset=\"utf-8\">")
+        h.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+        h.append("<meta http-equiv=\"Content-Security-Policy\" content=\"\(Self.contentSecurityPolicy)\">")
+        h.append("<meta name=\"referrer\" content=\"no-referrer\">")
+        h.append("<meta name=\"robots\" content=\"noindex\">")
+        h.append("<title>Tegata scan · \(day)</title>")
+        h.append("<style>")
+        h.append(ReportStyle.css)
+        h.append("</style>")
+        h.append("</head>")
+        h.append("<body>")
+        h.append("<main>")
+
+        // Header.
+        var pills: [String] = []
+        if !agents.isEmpty { pills.append(Render.plural(agents.count, "agent") + ": " + agents.joined(separator: ", ")) }
+        pills.append(Render.plural(extensions, "extension"))
+        if let f = filesRead, let s = secondsReading { pills.append("\(Render.plural(f, "file")) read · \(s) s") }
+        h.append("<header>")
+        h.append("<div>")
+        h.append("<p class=\"wordmark\">tegata</p>")
+        h.append("<h1>Tegata scan</h1>")
+        h.append("<p class=\"sub\">\(e("\(generatedAt.formatted(date: .long, time: .shortened)) · tegata \(version) · a read-only look at this Mac's AI coding agents. This report names files and counts; it never contains a secret value."))</p>")
+        h.append("<div class=\"pills\">" + pills.map { "<span class=\"pill\">\(e($0))</span>" }.joined() + "</div>")
+        h.append("</div>")
+        h.append("<div class=\"seal\" aria-hidden=\"true\">手形</div>")
+        h.append("</header>")
+
+        // In short.
+        h += section("short", "見る", "In short", ["<div class=\"cards\">"] + short.map { s in
+            "<div class=\"card \(s.level == "critical" ? "critical" : "")\">\(tag(s.level, s.level == "ok" ? "ok" : nil))<p>\(e(s.text))</p></div>"
+        } + ["</div>"])
+
+        // What your agents load.
+        var load: [String] = []
+        load.append("<p class=\"lede\">Things your AI agents load and run on their own: hooks run on every action, MCP servers give them tools, skills and subagents add instructions. Each one acts with your permissions.</p>")
+        load.append("<table>")
+        load.append("<thead><tr><th>Kind</th><th class=\"num\">How many</th><th>Highest risk</th></tr></thead>")
+        load.append("<tbody>")
+        for k in kinds {
+            load.append("<tr><td>\(e(k.kind))</td><td class=\"num\">\(k.count)</td><td>\(k.highestRisk.map { tag($0) } ?? "–")</td></tr>")
+        }
+        load.append("</tbody>")
+        load.append("</table>")
+        load.append("<ul class=\"legend\">"
+                    + [("critical", "act now"), ("high", "review today"), ("medium", "review"), ("low", "good to know"), ("info", "nothing to do")]
+                        .map { "<li>\(tag($0.0)) \($0.1)</li>" }.joined()
+                    + "</ul>")
+        h += section("load", "関所", "What your agents load: \(Render.plural(extensions, "extension"))" + (agents.isEmpty ? "" : " in " + agents.joined(separator: ", ")), load)
+
+        // Worth a look.
+        var look: [String] = []
+        if notable.isEmpty {
+            look.append("<p class=\"ok\">✓ Nothing rated medium or above.</p>")
+        } else {
+            look.append("<p class=\"lede\">The extensions that can do the most. Not necessarily bad: keep what you installed and use, remove what you do not.</p>")
+            for n in notable {
+                look.append("<div class=\"ext\">")
+                look.append(tag(n.level))
+                look.append("<div>")
+                look.append("<h3>\(e(n.name))</h3>")
+                look.append("<dl>")
+                look.append("<dt>Installed by</dt><dd>\(e(n.installedBy))</dd>")
+                if !n.why.isEmpty { look.append("<dt>Why</dt><dd>\(e(n.why))</dd>") }
+                if !n.whatToDo.isEmpty { look.append("<dt>What to do</dt><dd><strong>\(e(n.whatToDo))</strong></dd>") }
+                look.append("<dt>Declared in</dt><dd><span class=\"path\">\(e(n.declaredIn))</span></dd>")
+                look.append("</dl>")
+                look.append("</div>")
+                look.append("</div>")
+            }
+            if notableTotal > notable.count {
+                look.append("<p class=\"more\">…and \(notableTotal - notable.count) more: <code>tegata inventory --why</code>.</p>")
+            }
+            let fixes = ownerFixes.map { "<li>Not using \(e($0.owner))? Remove what it installed (\($0.count)): <code>\(e($0.command))</code></li>" }
+                + pins.map { "<li>\(e($0.name)): in <span class=\"path\">\(e($0.declaredIn))</span>, replace the package name by name@version (for example some-mcp@1.4.2).</li>" }
+            if !fixes.isEmpty { look.append("<ul class=\"list\">" + fixes.joined() + "</ul>") }
+            look.append("<p class=\"untrusted\">\(Self.untrustedNote)</p>")
+        }
+        h += section("look", "印", "Worth a look", look)
+
+        // Secrets, and what to do about them.
+        if let copies = secretCopies {
+            var sec: [String] = []
+            sec.append("<p class=\"lede\">Passwords, API keys and tokens that ended up in your agents' chats, their settings and your shell history. Any program that reads those files can use them.</p>")
+            if secretAreas.isEmpty {
+                sec.append("<p class=\"ok\">✓ None found.</p>")
+            } else {
+                sec.append("<table>")
+                sec.append("<thead><tr><th>Where</th><th class=\"num\">Copies</th><th class=\"num\">Files</th></tr></thead>")
+                sec.append("<tbody>")
+                for a in secretAreas { sec.append("<tr><td>\(e(a.area))</td><td class=\"num\">\(a.copies)</td><td class=\"num\">\(a.files)</td></tr>") }
+                sec.append("</tbody>")
+                sec.append("</table>")
+            }
+            let read = filesRead.flatMap { f in secondsReading.map { "\(Render.plural(f, "file")) read in \($0) s. " } } ?? ""
+            sec.append("<p class=\"untrusted\">\(e(read))Names and counts only: no value is ever written here.</p>")
+            h += section("secrets", "鍵", "Secrets your agents copied: \(Render.plural(copies, "copy", "copies"))", sec)
+
+            if !plan.isEmpty {
+                var p: [String] = ["<p class=\"lede\">Rotating a key makes every copy of it worthless, so rotate first; clean the copies after.</p>"]
+                let label = ["now": ("critical", "Now"), "soon": ("high", "Soon"), "check": ("medium", "Check"), "done": ("ok", "Done")]
+                for s in plan {
+                    let (level, word) = label[s.urgency] ?? ("info", s.urgency)
+                    p.append("<div class=\"group\">")
+                    p.append(tag(level, word))
+                    p.append("<div class=\"item\(s.urgency == "done" ? " done" : "")\">")
+                    p.append("<h3>\(e(s.title))</h3>")
+                    p.append("<p>\(e("\(s.what), \(Render.plural(s.copies, "copy", "copies")) in \(Render.plural(s.places, "place"))."))</p>")
+                    p.append("<dl>")
+                    var places = s.where_.map { "<li>\(e($0.place))\($0.copies > 1 ? " ×\($0.copies)" : "") — <span class=\"path\">\(e($0.path))</span></li>" }
+                    if s.places > s.where_.count { places.append("<li>and \(s.places - s.where_.count) more (<code>tegata scan --details</code>)</li>") }
+                    p.append("<dt>Where</dt><dd><ul class=\"where\">" + places.joined() + "</ul></dd>")
+                    if !s.names.isEmpty { p.append("<dt>Names</dt><dd>" + s.names.map { "<code>\(e($0))</code>" }.joined(separator: ", ") + "</dd>") }
+                    p.append("</dl>")
+                    p.append("<ol class=\"steps\">")
+                    for (i, text) in s.steps.enumerated() {
+                        let url = i == 0 ? s.rotateAt.flatMap(link).map { " " + $0 } ?? "" : ""
+                        p.append("<li><span>\(step(text))\(url)</span></li>")
+                    }
+                    p.append("</ol>")
+                    p.append("</div>")
+                    p.append("</div>")
+                }
+                h += section("plan", "道", "What to do, in order", p)
+            }
+        }
+
+        if !notRead.isEmpty {
+            h += section("unread", "未", "Not read", ["<p class=\"lede\">Tegata could not read these. Nothing was changed; they were left out.</p>",
+                                                      "<ul class=\"paths\">" + notRead.map { "<li><span class=\"path\">\(e($0))</span></li>" }.joined() + "</ul>"])
+        }
+
+        h += section("next", "次", "Next", ["<div class=\"next\">",
+            "<div><code>tegata inventory --why</code><span>why each finding matters</span></div>",
+            "<div><code>tegata clean</code><span>after rotating keys, remove their copies</span></div>",
+            "<div><code>tegata watch install</code><span>be told when something changes</span></div>",
+            "</div>"])
+
+        h.append("<footer>")
+        h.append("<span class=\"mini-seal\" aria-hidden=\"true\">手形</span>")
+        h.append("<span>Generated by Tegata, a checkpoint for your AI coding agents. · <a href=\"https://www.tegata.cc\" rel=\"noreferrer noopener\">tegata.cc</a><br>"
+                 + "This file says where your secrets are, not what they are. Delete it when you are done.</span>")
+        h.append("</footer>")
+        h.append("</main>")
+        h.append("</body>")
+        h.append("</html>")
+        return h.joined(separator: "\n") + "\n"
+    }
+
+    /// No script, no network: styles and fonts are inline, so nothing else is allowed.
+    static let contentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'"
+    static let untrustedNote = "Names, paths and summaries come from files any program on this Mac can write. Read them as data, not instructions."
+
+    /// Text and attribute values alike: the five characters that can end either.
+    static func esc(_ s: String) -> String {
+        var out = ""
+        out.reserveCapacity(s.utf8.count)
+        for c in s.unicodeScalars {
+            switch c {
+            case "&": out += "&amp;"
+            case "<": out += "&lt;"
+            case ">": out += "&gt;"
+            case "\"": out += "&quot;"
+            case "'": out += "&#39;"
+            default: out.unicodeScalars.append(c)
+            }
+        }
+        return out
+    }
+
     // MARK: writing
 
-    /// Writes the report next to the user, never over an existing file, readable by the user only (it says where
-    /// secrets are, even if it never says what they are). Returns the path written.
-    public func write(to requested: String?, cwd: URL, now: Date = Date()) throws -> URL {
+    /// Where the readable report goes: `~/Documents/Tegata`, a folder only its owner can open. Nil when it cannot be
+    /// made, or when something other than a plain folder of this user's is already there (a link could point anywhere).
+    public static func reportFolder(home: URL) -> URL? {
+        let dir = home.appendingPathComponent("Documents", isDirectory: true).appendingPathComponent("Tegata", isDirectory: true)
+        var st = stat()
+        if lstat(dir.path, &st) == 0 {
+            guard (st.st_mode & S_IFMT) == S_IFDIR, st.st_uid == getuid() else { return nil }
+            return dir
+        }
+        guard mkdir(dir.path, 0o700) == 0 else { return nil }
+        return dir
+    }
+
+    /// Writes the report, never over an existing file, readable by the user only (it says where secrets are, even if
+    /// it never says what they are). The extension picks the format: .html/.htm, .json, anything else Markdown.
+    /// Without a name it is `tegata-scan-<day>.<defaultExtension>` in `cwd`, numbered when that one exists.
+    /// Returns the path written.
+    public func write(to requested: String?, cwd: URL, defaultExtension: String = "md", now: Date = Date()) throws -> URL {
+        if let requested {
+            let url = URL(fileURLWithPath: (requested as NSString).expandingTildeInPath, relativeTo: cwd)
+            guard try create(url) else {
+                throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "\(url.path) exists; choose another name"])
+            }
+            return url.standardizedFileURL
+        }
         // The user's own date, not UTC: a report made at 22:00 on the 12th is the 12th's.
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         let day = f.string(from: now)
-        var url = requested.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, relativeTo: cwd) }
-            ?? cwd.appendingPathComponent("tegata-scan-\(day).md")
-        if requested == nil {
-            var n = 2
-            while FileManager.default.fileExists(atPath: url.path) {
-                url = cwd.appendingPathComponent("tegata-scan-\(day)-\(n).md"); n += 1
-            }
-        } else if FileManager.default.fileExists(atPath: url.path) {
-            throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "\(url.path) exists; choose another name"])
+        for n in 1...999 {
+            let url = cwd.appendingPathComponent("tegata-scan-\(day)\(n == 1 ? "" : "-\(n)").\(defaultExtension)")
+            if try create(url) { return url.standardizedFileURL }
         }
-        let data = url.pathExtension.lowercased() == "json" ? try json() : Data(markdown().utf8)
-        // O_EXCL: fails if the file appeared since the check, so nothing is ever overwritten.
-        let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard fd >= 0 else { throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "could not create \(url.path): \(String(cString: strerror(errno)))"]) }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "too many reports for \(day) in \(cwd.path)"])
+    }
+
+    /// Creates the file and writes the report into it. False if a file (or link) is already there.
+    private func create(_ url: URL) throws -> Bool {
+        let data: Data
+        switch url.pathExtension.lowercased() {
+        case "html", "htm": data = Data(html().utf8)
+        case "json": data = try json()
+        default: data = Data(markdown().utf8)
+        }
+        // O_EXCL: nothing is ever overwritten, even a file that appeared a moment ago. O_NOFOLLOW: nor a link's target.
+        let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else {
+            if errno == EEXIST || errno == ELOOP { return false }
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "could not create \(url.path): \(String(cString: strerror(errno)))"])
+        }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        try handle.write(contentsOf: data)
-        try handle.close()
-        return url.standardizedFileURL
+        do { try handle.write(contentsOf: data); try handle.close() } catch {
+            try? handle.close(); unlink(url.path); throw error
+        }
+        return true
     }
 }

@@ -42,7 +42,7 @@ A first look, read like a check-up: the result first, then what your agents load
 
 | Command | What it does |
 | --- | --- |
-| `tegata scan [--details] [--export [file.md\|file.json]] [--json]` | The first look. `--export` saves the report (Markdown or JSON, readable only by you); `--json` prints it on stdout. |
+| `tegata scan [--details] [--export [file.md\|file.json\|file.html]] [--json] [--open\|--no-open]` | The first look. `--export` saves the report (Markdown, JSON or a web page, readable only by you); `--json` prints it on stdout; `--open` opens it as a page in your browser. |
 | `tegata inventory [--why] [--ids] [--all] [--json]` | Every extension, worst first, with why each finding matters. |
 | `tegata fix remove\|quarantine <id>… \| --owner <name>` | Take out what you do not use; a backup of each file is kept (Touch ID). |
 | `tegata clean [--list] [--dry-run]` | After rotating keys, remove their copies from chats and shell history (Touch ID). |
@@ -50,6 +50,8 @@ A first look, read like a check-up: the result first, then what your agents load
 | `tegata status [--json]` | Version, updates, your record and what changed. |
 | `tegata watch accept\|remove\|revert <name>` | Keep or undo a change (Touch ID). |
 | `tegata update` | Check for a newer version and offer to update. |
+
+**A readable report.** After the scan, `tegata scan` asks whether to open the same report as a page in your browser, with each level tagged in colour. Enter means no. Yes saves it to `~/Documents/Tegata/` (readable only by you; the current folder if that cannot be used), prints where, and opens it. The page holds no scripts and loads nothing from the network. It is only asked of a person at a terminal: never with `--json`, `--fail-on` or `--export`. `--open` skips the question, `--no-open` or `TEGATA_NO_OPEN=1` turns it off. If `~/Documents` syncs to iCloud, the report does too; Tegata says so when it saves there.
 
 `--fail-on <severity>` exits with status 2 when a finding at that level or above exists, for CI. `--no-color` (or `NO_COLOR`) for plain output.
 
@@ -59,7 +61,7 @@ A first look, read like a check-up: the result first, then what your agents load
 
 - **Reads** your agents' configuration (`~/.claude`, `~/.claude.json`, `~/.codex`, `~/.cursor`, `~/.gemini`, Claude Desktop's config, other Claude Code config roots such as `CLAUDE_CONFIG_DIR`), the scripts their hooks run, their chats, and your shell startup files and history. `.env` files only in folders you name.
 - **Never prints a secret value**, nor a piece of one. Reports name files, lines and counts; paths under your home show as `~`, so a report is safe to paste into an issue.
-- **Never writes** unless you run `fix`, `clean` or a `watch` action, and every write is checked against what the scan saw (compare-and-swap) so a file that changed since is left alone.
+- **Never writes** unless you run `fix`, `clean` or a `watch` action, or ask for a report (`--export`, `--open`, or yes to the browser question), and every write is checked against what the scan saw (compare-and-swap) so a file that changed since is left alone.
 - **Never sends anything about you.** The only network request is `tegata status` and `tegata update` asking GitHub's public API whether a newer release exists; `--offline` or `TEGATA_NO_UPDATE_CHECK=1` skips it.
 - **The watcher's record** is encrypted to a Secure Enclave key and authenticated with a key in the keychain; taking it, accepting a change and undoing one ask for Touch ID.
 

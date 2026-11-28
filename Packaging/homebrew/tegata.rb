@@ -2,8 +2,8 @@
 # The bundle goes to /Applications and `tegata` is linked into the PATH; launched through that link it keeps the
 # bundle's keychain access group.
 cask "tegata" do
-  version "0.2.2"
-  sha256 "715c067944e59b0b2096fbf0c2d5cd6b5cdd6bb300902ea4144289a9b0ab7426"
+  version "0.3.0"
+  sha256 "2464e43088da8130b9661331a2c732263b34df4bac779a258ce8828785609afb"
 
   url "https://github.com/shipibo-studio/Tegata/releases/download/v#{version}/tegata-cli-#{version}-macos.zip"
   name "Tegata"

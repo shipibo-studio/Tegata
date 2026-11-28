@@ -81,7 +81,7 @@ public enum Render {
             "  " + st.dim("only tegata status and tegata update ask GitHub whether a newer version exists (--offline skips it)."),
             "",
             "  " + st.shu("Start here"),
-            cmd("tegata scan", "a first look: what your agents run, which secrets they copied", "--details --export --json"),
+            cmd("tegata scan", "a first look: what your agents run, which secrets they copied", "--details --export --open --json"),
             "",
             "  " + st.heading("See"),
             cmd("tegata inventory", "every extension, worst first", "--why --ids --all --json"),
@@ -103,6 +103,7 @@ public enum Render {
             cmd("tegata update", "check for a newer tegata and offer to update"),
             "",
             "  " + st.dim("--fail-on <severity> exits with status 2 for CI · --no-color for plain output · tegata version"),
+            "  " + st.dim("--open shows the scan as a page in your browser · --no-open or TEGATA_NO_OPEN=1 stops the question"),
             "  " + st.dim("running Tegata from an agent: tegata help agents"),
             "  " + st.dim("https://www.tegata.cc"),
         ]
@@ -332,7 +333,7 @@ public enum Render {
         out.append("  " + st.shu("›") + " tegata inventory --why     " + st.dim("why each finding matters"))
         out.append("  " + st.shu("›") + " tegata clean               " + st.dim("after rotating keys, remove their copies"))
         out.append("  " + st.shu("›") + " tegata watch install       " + st.dim("be told when something changes"))
-        out.append("  " + st.shu("›") + " tegata scan --export       " + st.dim("save this report as a file (Markdown, or .json)"))
+        out.append("  " + st.shu("›") + " tegata scan --export       " + st.dim("save this report as a file (Markdown, .json or .html)"))
         return out
     }
 }
