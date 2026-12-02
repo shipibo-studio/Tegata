@@ -288,6 +288,17 @@ public struct RiskClassifier: Sendable {
         case .cursor: "Cursor"
         case .claudeDesktop: "Claude Desktop"
         case .gemini: "Gemini CLI"
+        case .grok: "Grok"
+        case .factory: "Factory (droid)"
+        case .devin: "Devin"
+        case .mastra: "Mastra Code"
+        case .kimi: "Kimi CLI"
+        case .vibe: "Vibe"
+        case .amp: "Amp"
+        case .pi: "pi"
+        case .omp: "omp"
+        case .muse: "Muse"
+        case .opencode: "OpenCode"
         }
     }
 }

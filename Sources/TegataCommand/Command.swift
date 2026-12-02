@@ -7,7 +7,7 @@ import TegataDarwin
 /// The `tegata` command. Read-only, no network, no root. Arguments are parsed by hand on purpose: one less
 /// dependency in a security tool's supply chain.
 public enum TegataCommand {
-    public static let version = "0.3.0"
+    public static let version = "0.4.0"
     /// The team that signs Tegata's releases. Public: it is in every signature.
     public static let releaseTeam = "34BRMF8X9A"
 
@@ -254,6 +254,12 @@ public enum TegataCommand {
             return o.command == "watch" ? watch(o, home: home, out: out, err: err, ask: ask, style: style) : fix(o, home: home, out: out, err: err, ask: ask, presence: presence)
             #else
             err("tegata: \(o.command) is not available on this system yet"); return Exit.usage.rawValue
+            #endif
+        case "review":
+            #if os(macOS)
+            return review(o, home: home, out: out, err: err, ask: ask, presence: presence, style: style, isTerminal: isTerminal)
+            #else
+            err("tegata: review is not available on this system yet"); return Exit.usage.rawValue
             #endif
         case "clean":
             style.header("clean", "remove copies of secrets from agent transcripts and shell history").forEach(out)

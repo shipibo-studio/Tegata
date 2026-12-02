@@ -27,6 +27,7 @@ These change the person's files or Tegata's record. Show the person the exact co
 
 | Command | Why it needs the person |
 | --- | --- |
+| `tegata review` | An interactive picker over the scan: select, then confirm once. Refuses outright without a real terminal, so an agent cannot run it at all. |
 | `tegata fix remove\|quarantine …` | Takes entries out of the agents' configuration. Touch ID, even with `--yes`. |
 | `tegata clean` | Rewrites chat transcripts and shell history, with no backup. Touch ID, even with `--yes`. |
 | `tegata watch establish` | Decides what is trusted. Touch ID. |

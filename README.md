@@ -10,7 +10,7 @@ Your AI coding agents run hooks, MCP servers and plugins nobody reviewed, and th
 
 A *tegata* (手形) was the pass a traveller showed at an Edo-period checkpoint. This one is for the agents that travel through your Mac.
 
-- **See** every extension your agents load (Claude Code, Codex, Cursor, Claude Desktop, Gemini), who installed it, and what it can do, in plain words.
+- **See** every extension your agents load (Claude Code, Codex, OpenCode, Cursor, Claude Desktop, Gemini, Grok, Factory, Devin, Mastra Code, Kimi CLI, Vibe, Amp, pi, omp, Muse), who installed it, and what it can do, in plain words.
 - **Fix** what you do not use: remove a hook or an MCP server, or move a skill aside, with a backup kept.
 - **Find** the API keys, tokens and passwords that ended up in your agents' chats and your shell history, tell you which to rotate first and where, then **clean** the copies. Your chats stay; only the values change.
 - **Watch** in the background: when something adds or changes a hook, an MCP server, a plugin or a skill, you get a notification and decide.
@@ -44,6 +44,7 @@ A first look, read like a check-up: the result first, then what your agents load
 | --- | --- |
 | `tegata scan [--details] [--export [file.md\|file.json\|file.html]] [--json] [--open\|--no-open]` | The first look. `--export` saves the report (Markdown, JSON or a web page, readable only by you); `--json` prints it on stdout; `--open` opens it as a page in your browser. |
 | `tegata inventory [--why] [--ids] [--all] [--json]` | Every extension, worst first, with why each finding matters. |
+| `tegata review` | Pick what to act on from a scan (arrows, space, enter), then confirm once (Touch ID). |
 | `tegata fix remove\|quarantine <id>… \| --owner <name>` | Take out what you do not use; a backup of each file is kept (Touch ID). |
 | `tegata clean [--list] [--dry-run]` | After rotating keys, remove their copies from chats and shell history (Touch ID). |
 | `tegata watch install` · `establish` | Watch in the background; take the record it compares against (Touch ID). |

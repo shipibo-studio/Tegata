@@ -23,11 +23,20 @@ public enum IntegrityRemedy {
     /// What can be offered for a change. `revert` puts the baseline's version back; `remove` takes the entry out.
     public enum Option: String, Sendable, Codable { case revert, remove, quarantine }
 
+    /// Quarantine moves a skill's, subagent's or command's own file or folder aside; some agents (OpenCode's
+    /// `agent`/`command` sections) declare these inline in the same config file as everything else instead, so
+    /// `declaredIn` is that file, not a folder, and there is nothing to move. `Quarantine.path` would fail on
+    /// these anyway; this keeps `fix`/the app from offering an action that cannot work.
+    private static func declaredInAFolder(_ declaredIn: String) -> Bool { !declaredIn.hasSuffix(".json") && !declaredIn.hasSuffix(".toml") }
+
     /// `format` nil means "infer it from the file the entry is declared in".
     public static func options(for change: IntegrityChange, format: String? = nil) -> [Option] {
         let format = format ?? (change.declaredIn.hasSuffix(".toml") ? "toml" : "json")
         let fileBased: Set<ExtensionKind> = [.skill, .subagent, .command]
-        if fileBased.contains(change.extensionKind) { return change.kind == .removed ? [] : [.quarantine] }
+        if fileBased.contains(change.extensionKind) {
+            guard declaredInAFolder(change.declaredIn) else { return [] }
+            return change.kind == .removed ? [] : [.quarantine]
+        }
         guard format == "json" else { return [] }
         switch change.kind {
         case .added: return [.remove]
@@ -41,7 +50,7 @@ public enum IntegrityRemedy {
     /// (Codex `config.toml`) wait for a TOML editor that keeps comments and layout.
     public static func options(forEntry e: AgentExtension) -> [Option] {
         if e.tegataRole != nil || e.scope == .managed { return [] }
-        if [.skill, .subagent, .command].contains(e.kind) { return [.quarantine] }
+        if [.skill, .subagent, .command].contains(e.kind) { return declaredInAFolder(e.declaredIn) ? [.quarantine] : [] }
         guard !e.declaredIn.hasSuffix(".toml") else { return [] }
         return [.hook, .mcpServer].contains(e.kind) ? [.remove] : []
     }

@@ -125,6 +125,24 @@ private let awsShaped = ["AKIA", "IOSFODNN7EXAMPLX"].joined()
         for secret in ["ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij123456", "hunter2hunter2", "ntn_9F2kL8mQ3vR7tY1wZ4bN6cH0jP5sD8fG"] { #expect(!dump.contains(secret)) }
     }
 
+    @Test func openCodeAuthFilesAreScannedByShapeNotByFieldName() throws {
+        let root = try makeTree(); defer { try? FileManager.default.removeItem(at: root) }
+        let dir = root.appendingPathComponent(".local/share/opencode")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // auth.json's field is "key", not "API_KEY": a provider-shaped value is still caught by its own shape.
+        try "{\"anthropic\":{\"type\":\"api\",\"key\":\"sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghijklmnop\"}}"
+            .write(to: dir.appendingPathComponent("auth.json"), atomically: true, encoding: .utf8)
+        try "{\"anthropic\":{\"type\":\"api\",\"key\":\"sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghijklmnop\"}}"
+            .write(to: dir.appendingPathComponent("auth.json.backup-1"), atomically: true, encoding: .utf8)
+        try "{\"acme\":{\"clientInfo\":{\"clientSecret\":\"\(awsShaped)\"}}}"
+            .write(to: dir.appendingPathComponent("mcp-auth.json"), atomically: true, encoding: .utf8)
+        try "unrelated data, not a source Tegata reads".write(to: dir.appendingPathComponent("opencode.db"), atomically: true, encoding: .utf8)
+        let report = ExposureScanner(clock: ManualClock()).scan([.openCodeConfig(home: root)])
+        #expect(report.filesScanned == 3)   // the two auth files and the backup; the sqlite db is not a source
+        #expect(Set(report.findings.map(\.rule)) == ["anthropic-key", "aws-access-key"])
+        #expect(report.findings.allSatisfy { $0.source == .agentConfig })
+    }
+
     @Test func missingRootsAreNotErrorsAndSymlinksAreNotFollowed() throws {
         let root = try makeTree(); defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Sites/link"), withDestinationURL: root.appendingPathComponent(".claude"))

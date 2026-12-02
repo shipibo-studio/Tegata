@@ -92,7 +92,9 @@ extension IntegrityMonitor {
     /// Folders whose changes should wake the watcher (an event source per folder, plus a periodic poll).
     public static func watchedFolders(home: URL) -> [String] {
         [home.path, ".claude", ".claude/skills", ".claude/agents", ".claude/commands", ".claude/plugins", ".codex", ".codex/skills",
-         ".cursor", ".gemini", "Library/Application Support/Claude"]
+         ".cursor", ".gemini", ".gemini/config", "Library/Application Support/Claude",
+         ".factory", ".config/devin", ".mastracode", ".grok/hooks", ".kimi-code", ".vibe",
+         ".config/amp/plugins", ".pi/agent/extensions", ".omp/agent/extensions", ".config/muse", ".config/opencode"]
             .map { $0.hasPrefix("/") ? $0 : home.appendingPathComponent($0).path }
             + [(ClaudeSettingsFile.managedSettingsPath as NSString).deletingLastPathComponent]
             + ClaudeHomes.discover(home: home).flatMap { h in ["", "skills", "agents", "commands", "plugins"].map { h.root.appendingPathComponent($0).path } }

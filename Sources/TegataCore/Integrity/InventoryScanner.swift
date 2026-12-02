@@ -125,6 +125,63 @@ public struct AgentInventoryScanner: Sendable {
         let gemini = home.appendingPathComponent(".gemini/settings.json")
         json(gemini) { try ClaudeCodeParser.mcpFile($0, agent: .gemini, scope: .user, declaredIn: gemini.path, home: h, raw: raw, digest: digester) }
 
+        // OpenCode: one config file, global and (optionally) one per project, carrying MCP servers, plugins,
+        // inline agents and commands, and permission rules all at once.
+        let opencode = home.appendingPathComponent(".config/opencode/opencode.json")
+        json(opencode) { try OpenCodeParser.config($0, scope: .user, declaredIn: opencode.path, home: h, raw: raw, digest: digester) }
+        for root in projectRoots {
+            let u = root.appendingPathComponent("opencode.json")
+            json(u) { try OpenCodeParser.config($0, scope: .project, declaredIn: u.path, home: h, raw: raw, digest: digester) }
+        }
+
+        // Found on a real Mac (2026-11-28): an app wired itself into many more agents' hooks than Claude
+        // Code and Codex, unnoticed because nothing here read their config. `settings.json`/`config.json`
+        // hold both MCP servers and hooks for some of these, so they are read a second time for hooks; the
+        // files are small and the simpler two-pass read keeps each concern in one place.
+        json(gemini) { try ExtraAgentParsers.jsonHooksFile($0, agent: .gemini, scope: .user, declaredIn: gemini.path, home: h, raw: raw, digest: digester) }
+        let geminiHooks = home.appendingPathComponent(".gemini/config/hooks.json")
+        json(geminiHooks) { try ExtraAgentParsers.jsonHooksFile($0, agent: .gemini, scope: .user, declaredIn: geminiHooks.path, home: h, raw: raw, digest: digester) }
+
+        let factory = home.appendingPathComponent(".factory/settings.json")
+        json(factory) { try ExtraAgentParsers.jsonHooksFile($0, agent: .factory, scope: .user, declaredIn: factory.path, home: h, raw: raw, digest: digester) }
+
+        let devin = home.appendingPathComponent(".config/devin/config.json")
+        json(devin) { try ExtraAgentParsers.jsonHooksFile($0, agent: .devin, scope: .user, declaredIn: devin.path, home: h, raw: raw, digest: digester) }
+
+        let mastra = home.appendingPathComponent(".mastracode/hooks.json")
+        json(mastra) { try ExtraAgentParsers.jsonHooksFile($0, agent: .mastra, scope: .user, declaredIn: mastra.path, home: h, raw: raw, digest: digester) }
+
+        // Grok keeps one hook file per installer under a folder, each shaped like Claude Code's own hooks.
+        let grokHooksDir = home.appendingPathComponent(".grok/hooks")
+        if let names = try? fm.contentsOfDirectory(atPath: grokHooksDir.path) {
+            for name in names.sorted() where name.hasSuffix(".json") {
+                let u = grokHooksDir.appendingPathComponent(name)
+                json(u) { try ExtraAgentParsers.jsonHooksFile($0, agent: .grok, scope: .user, declaredIn: u.path, home: h, raw: raw, digest: digester) }
+            }
+        }
+
+        // Kimi and Vibe write `[[hooks]]` TOML array-of-tables instead of JSON.
+        tomlHooks(home.appendingPathComponent(".kimi-code/config.toml"), agent: .kimi, scope: .user, raw, fm, &out, &incomplete)
+        tomlHooks(home.appendingPathComponent(".vibe/hooks.toml"), agent: .vibe, scope: .user, raw, fm, &out, &incomplete)
+
+        // Amp, pi and omp load whole TypeScript files as extensions, one file per entry, same risk as a hook.
+        for (dir, kind) in [(".config/amp/plugins", AgentKind.amp), (".pi/agent/extensions", .pi), (".omp/agent/extensions", .omp)] {
+            let (found, gaps) = scriptFiles(home.appendingPathComponent(dir), agent: kind, scope: .user, fm)
+            out += found; incomplete += gaps
+        }
+
+        // Muse keeps no hooks of its own; `settings.json` only names the file another program manages for it.
+        let museSettings = home.appendingPathComponent(".config/muse/settings.json")
+        switch read(museSettings, fm) {
+        case .missing: break
+        case .failed(let why): incomplete.append("\(ClaudeCodeParser.shown(museSettings.path, home: h)): \(why)")
+        case .data(let d):
+            if let path = try? ExtraAgentParsers.museHooksPath(d, home: h) {
+                let u = URL(fileURLWithPath: path)
+                json(u) { try ExtraAgentParsers.jsonHooksFile($0, agent: .muse, scope: .user, declaredIn: u.path, home: h, raw: raw, digest: digester) }
+            }
+        }
+
         attachPluginContent(&out, fm)
         // Say what is not being watched, once, instead of leaving the user to assume everything is.
         let guarded = digester.protectedPaths
@@ -133,6 +190,41 @@ public struct AgentInventoryScanner: Sendable {
         }
         out.sort { $0.id < $1.id }
         return AgentInventory(scannedAt: clock.now, extensions: out, incomplete: incomplete.sorted())
+    }
+
+    /// Kimi's and Vibe's `[[hooks]]` TOML array-of-tables, normalized to Claude Code's shape before the shared builder runs.
+    func tomlHooks(_ url: URL, agent: AgentKind, scope: ConfigScope, _ raw: RawCollector?, _ fm: FileManager, _ out: inout [AgentExtension], _ incomplete: inout [String]) {
+        let shown = ClaudeCodeParser.shown(url.path, home: home.path)
+        switch read(url, fm) {
+        case .missing: return
+        case .failed(let why): incomplete.append("\(shown): \(why)")
+        case .data(let d):
+            do {
+                let r = try ExtraAgentParsers.tomlHooksFile(d, agent: agent, scope: scope, declaredIn: url.path, home: home.path, raw: raw, digest: digester)
+                out += r.entries
+                if r.problems > 0 { incomplete.append("\(shown): \(r.problems) statement(s) could not be read") }
+            } catch { incomplete.append("\(shown): too large or not readable as TOML") }
+        }
+    }
+
+    /// A flat folder of script files, each one its own extension (Amp's plugins, pi's and omp's extensions):
+    /// no manifest, so every file present is one entry, same as a hook — it runs inside the agent on its own say-so.
+    func scriptFiles(_ dir: URL, agent: AgentKind, scope: ConfigScope, _ fm: FileManager) -> ([AgentExtension], [String]) {
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue else { return ([], []) }
+        let shownDir = ClaudeCodeParser.shown(dir.path, home: home.path)
+        guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return ([], ["\(shownDir): unreadable"]) }
+        var found: [AgentExtension] = []
+        for name in names.sorted() where !name.hasPrefix(".") {
+            let url = dir.appendingPathComponent(name)
+            var isFileDir: ObjCBool = false
+            guard fm.fileExists(atPath: url.path, isDirectory: &isFileDir), !isFileDir.boolValue,
+                  Self.scriptExtensions.contains(url.pathExtension.lowercased()) else { continue }
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? nil
+            let stem = (name as NSString).deletingPathExtension
+            found.append(entry(.plugin, agent, scope, key: stem, name: stem, in: shownDir, count: 1, exec: [name], modified: modified, content: digester.file(url.path)))
+        }
+        return (found, [])
     }
 
     func codexConfig(_ url: URL, scope: ConfigScope, _ raw: RawCollector?, _ fm: FileManager, _ out: inout [AgentExtension], _ incomplete: inout [String]) {

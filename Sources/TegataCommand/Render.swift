@@ -11,6 +11,8 @@ public enum Render {
     ]
     static let agentLabels: [AgentKind: String] = [
         .claudeCode: "Claude Code", .codex: "Codex", .cursor: "Cursor", .claudeDesktop: "Claude Desktop", .gemini: "Gemini",
+        .grok: "Grok", .factory: "Factory (droid)", .devin: "Devin", .mastra: "Mastra Code", .kimi: "Kimi CLI",
+        .vibe: "Vibe", .amp: "Amp", .pi: "pi", .omp: "omp", .muse: "Muse", .opencode: "OpenCode",
     ]
     static let sourceLabels: [ExposureSource.Kind: String] = [
         .agentTranscript: "agent transcripts and history", .agentConfig: "agent config files",
@@ -87,6 +89,7 @@ public enum Render {
             cmd("tegata inventory", "every extension, worst first", "--why --ids --all --json"),
             "",
             "  " + st.heading("Fix"),
+            cmd("tegata review", "pick what to act on from a scan, then confirm once (Touch ID)"),
             cmd("tegata fix remove <id>…", "take out a hook or MCP server, backup kept (Touch ID)", "--owner <name>"),
             cmd("tegata fix quarantine <id>…", "move a skill, subagent or command aside"),
             cmd("tegata clean", "remove copies of secrets from chats and history (Touch ID)", "--list --dry-run"),

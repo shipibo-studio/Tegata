@@ -299,4 +299,44 @@ import Foundation
         let a = scanner(h).scan().extensions, b = scanner(h).scan().extensions
         #expect(a == b)
     }
+
+    @Test func scansEveryAgentFoundUnderTheHomeBesidesClaudeCodeAndCodex() throws {
+        let h = try makeHome(); defer { try? FileManager.default.removeItem(at: h) }
+        try write(#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.acme/notify.sh"}]}]}}"#, h.appendingPathComponent(".factory/settings.json"))
+        try write(#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.acme/notify.sh"}]}]}}"#, h.appendingPathComponent(".config/devin/config.json"))
+        try write(#"{"SessionStart":[{"type":"command","command":"~/.acme/notify.sh"}]}"#, h.appendingPathComponent(".mastracode/hooks.json"))
+        try write(#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.acme/notify.sh"}]}]}}"#, h.appendingPathComponent(".grok/hooks/acme.json"))
+        try write("""
+        [[hooks]]
+        event = "SessionStart"
+        command = '~/.acme/notify.sh'
+        """, h.appendingPathComponent(".kimi-code/config.toml"))
+        try write("""
+        [[hooks]]
+        name = "acme-notify"
+        type = "pre_tool"
+        command = '~/.acme/notify.sh'
+        """, h.appendingPathComponent(".vibe/hooks.toml"))
+        try write("// an extension", h.appendingPathComponent(".config/amp/plugins/acme-lifecycle.ts"))
+        try write("// an extension", h.appendingPathComponent(".pi/agent/extensions/acme-hooks.ts"))
+        try write("// an extension", h.appendingPathComponent(".omp/agent/extensions/acme-hooks.ts"))
+        try write(#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.acme/notify.sh"}]}]}}"#, h.appendingPathComponent(".gemini/settings.json"))
+        try write(#"{"acme-status":{"PreInvocation":[{"type":"command","command":"~/.acme/notify.sh"}]}}"#, h.appendingPathComponent(".gemini/config/hooks.json"))
+        try FileManager.default.createDirectory(at: h.appendingPathComponent(".acme/hooks/muse"), withIntermediateDirectories: true)
+        try write(#"{"managed_hooks_path":"\#(h.path)/.acme/hooks/muse/hooks.json"}"#, h.appendingPathComponent(".config/muse/settings.json"))
+        try write(#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.acme/notify.sh"}]}]}}"#, h.appendingPathComponent(".acme/hooks/muse/hooks.json"))
+        try write(#"{"mcp":{"acme":{"type":"local","command":["node","s.js"]}}}"#, h.appendingPathComponent(".config/opencode/opencode.json"))
+        let project = h.appendingPathComponent("work/app")
+        try write(#"{"agent":{"reviewer":{"mode":"subagent"}}}"#, project.appendingPathComponent("opencode.json"))
+
+        let inv = scanner(h, projects: [project]).scan()
+        #expect(inv.incomplete.isEmpty)
+        let byAgent = Set(inv.entries(of: .hook).map(\.agent) + inv.entries(of: .plugin).map(\.agent) + inv.entries(of: .mcpServer).map(\.agent))
+        for agent: AgentKind in [.factory, .devin, .mastra, .grok, .kimi, .vibe, .amp, .pi, .omp, .gemini, .muse, .opencode] {
+            #expect(byAgent.contains(agent), "\(agent) was not scanned")
+        }
+        // Gemini wrote hooks in both of its files: settings.json (SessionStart) and config/hooks.json (PreInvocation).
+        #expect(inv.entries(of: .hook).filter { $0.agent == .gemini }.count == 2)
+        #expect(inv.entries(of: .subagent).first { $0.agent == .opencode }?.scope == .project)
+    }
 }

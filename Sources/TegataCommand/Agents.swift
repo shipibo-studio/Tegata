@@ -144,6 +144,7 @@ extension TegataCommand {
             "  " + st.dim("--open writes a file and opens the person's browser: leave it to them. TEGATA_NO_OPEN=1 turns the question off."),
             "",
             "  " + st.dim("These change the person's files or Tegata's record. Show the person the command and let them run it:"),
+            cmd("tegata review", "an interactive picker; refuses outright without a real terminal"),
             cmd("tegata fix remove|quarantine …", "Touch ID, even with --yes"),
             cmd("tegata clean", "Touch ID, even with --yes"),
             cmd("tegata watch establish|accept|remove|revert", "Touch ID: an agent never approves its own change"),

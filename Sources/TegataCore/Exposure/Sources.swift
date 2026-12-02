@@ -53,7 +53,19 @@ public struct ExposureSource: Sendable, Equatable {
 
     /// Every default source for a home: `~/.claude`, other Claude Code roots, shell files.
     public static func defaults(home: URL, homes: [ClaudeHome]? = nil) -> [ExposureSource] {
-        [claudeTranscripts(home: home), claudeConfig(home: home), shellFiles(home: home)] + otherClaudeHomes(homes ?? ClaudeHomes.discover(home: home))
+        [claudeTranscripts(home: home), claudeConfig(home: home), shellFiles(home: home), openCodeConfig(home: home)]
+            + otherClaudeHomes(homes ?? ClaudeHomes.discover(home: home))
+    }
+
+    /// OpenCode keeps provider API keys in `auth.json` (and its own timestamped backups) and remote MCP
+    /// OAuth state, including a client secret for servers that need one, in `mcp-auth.json` — both next to
+    /// its session database under `~/.local/share/opencode`, not under `~/.config` with its other settings.
+    public static func openCodeConfig(home: URL) -> ExposureSource {
+        ExposureSource(kind: .agentConfig, roots: [home.appendingPathComponent(".local/share/opencode")],
+                       include: { url in
+                           let n = url.lastPathComponent
+                           return n == "auth.json" || n.hasPrefix("auth.json.backup") || n == "mcp-auth.json"
+                       }, skipDirectories: [])
     }
 
     public static func shellFiles(home: URL) -> ExposureSource {

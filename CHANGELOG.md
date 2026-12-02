@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- `scan` and `watch` now read Grok, Factory, Devin, Mastra Code, Kimi CLI, Vibe, Amp, pi, omp and Muse besides Claude Code, Codex, Cursor, Claude Desktop and Gemini: their lifecycle hooks (Gemini, Grok, Factory, Devin, Mastra Code, Kimi CLI, Vibe, Muse, three JSON shapes and one TOML shape, all normalized to one builder) and, for Amp, pi and omp, the TypeScript files they load as extensions. Found on a real Mac: an app had wired notification hooks into all of these without Tegata noticing, because nothing read their config files yet.
+- OpenCode: global and project `opencode.json` (MCP servers, plugins, inline agents and commands, permission rules — both the current and the still-common older names for each), and `~/.local/share/opencode/auth.json`/`mcp-auth.json` in Exposure.
+- `tegata review`: an interactive picker over a scan's findings — arrows move, space selects, enter acts on everything checked with one Touch ID (remove, quarantine, or clean secret copies, whichever applies to each). Needs a real terminal; refuses outright otherwise, so nothing changes for scripts, CI or agents using `scan`, `fix` or `clean` as before.
+
+### Fixed
+- `fix quarantine` no longer offers itself for a skill, subagent or command an agent declares inline in its config file (OpenCode's `agent`/`command`) rather than as its own file under a folder — there was nothing on disk for it to move aside.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

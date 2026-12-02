@@ -12,6 +12,17 @@ public enum AgentKind: String, Sendable, Codable, CaseIterable {
     case cursor
     case claudeDesktop = "claude-desktop"
     case gemini
+    case grok
+    case factory
+    case devin
+    case mastra
+    case kimi = "kimi-code"
+    case vibe
+    case amp
+    case pi
+    case omp
+    case muse
+    case opencode
 }
 
 /// What the entry can do to the user's agent.

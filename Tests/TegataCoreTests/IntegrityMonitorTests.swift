@@ -211,7 +211,10 @@ final class MonitorBench {
         }
         #expect(IntegrityRemedy.options(forEntry: e(.hook)) == [.remove])
         #expect(IntegrityRemedy.options(forEntry: e(.mcpServer)) == [.remove])
-        #expect(IntegrityRemedy.options(forEntry: e(.skill)) == [.quarantine])
+        #expect(IntegrityRemedy.options(forEntry: e(.skill, in: "~/.claude/skills")) == [.quarantine])
+        // A skill, subagent or command declared inline in a config file (OpenCode's `agent`/`command`), rather
+        // than as its own file under a folder, has nothing on disk to move aside.
+        #expect(IntegrityRemedy.options(forEntry: e(.subagent, in: "~/.config/opencode/opencode.json")).isEmpty)
         #expect(IntegrityRemedy.options(forEntry: e(.hook, scope: .managed)).isEmpty)
         #expect(IntegrityRemedy.options(forEntry: e(.hook, tegata: true)).isEmpty)
         #expect(IntegrityRemedy.options(forEntry: e(.mcpServer, in: "~/.codex/config.toml")).isEmpty)
